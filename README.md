@@ -3,27 +3,34 @@
 **EViDS: An Environment-Vehicle Dynamics Integrated Simulation Platform for Intelligent Chassis Development**
 
 [English](#english) | [中文](#中文) | [Paper (arXiv)](https://arxiv.org/abs/2611.17660) | [PDF](https://arxiv.org/pdf/2611.17660)
+
 ## English
 
 ### Overview
 
-EViDS integrates CARLA environment simulation with CarSim vehicle dynamics through MATLAB/Simulink to support the development and evaluation of intelligent chassis algorithms.
+Intelligent chassis control that responds to road and traffic conditions needs both observations from automated-driving sensors and high-fidelity chassis and tire dynamics data. EViDS brings these together in a closed-loop simulation so that algorithms can be developed and evaluated under the same driving conditions. [Paper § 1][paper-introduction]
 
-CarSim provides the vehicle pose and four-wheel positions. CARLA supplies the virtual environment, and vertical wheel rays return relative ground height (`Z`), friction coefficient (`Mu`), and registered-prop detection flags to Simulink. Height and friction feedback are passed back to CarSim to form the simulation loop.
-#介绍整体理念，平台框图放在首页
-![Town03 double lane change with synchronized CarSim tire-force plots](docs/images/evids-town03-video-plot.gif)
-#下面这个图介绍动力学测试工况
-#再加一份教程
-*Town03 double lane change in CARLA, with synchronized front-wheel vertical loads and lateral forces from CarSim.*
-#相关结果在特定工况下经过验证，没有什么问题，一句话说明。
-*CARLA Town03 双移线场景，右侧同步显示 CarSim 计算的左右前轮垂向载荷与侧向力。*
-#不同模块对应的论文几节，在这里引用说明
-Main features:
+CARLA provides configurable driving environments and sensor data, including camera and LiDAR observations. CarSim computes the vehicle and tire dynamics. MATLAB/Simulink synchronizes the vehicle state across the two simulators and feeds the local road height and friction at each wheel back to CarSim. [Paper § 2.1][paper-architecture]
 
-- Vehicle pose and wheel-coordinate mapping between CarSim and CARLA.
-- Unified prop registration with configurable friction and height responses; ordinary roads use `Mu = 1`.
-- Adaptive ray queries: 10 Hz away from props and 100 Hz near props, with speed-based look-ahead and exit hysteresis.
-- Optional semantic, depth, stereo RGB, and LiDAR interfaces, disabled by default.
+![EViDS platform architecture linking CarSim dynamics, MATLAB/Simulink integration, CARLA environments and sensors, and external Python tools](docs/images/evids-platform-architecture.png)
+
+*[Figure 1 in the paper][paper-architecture-figure]. This repository provides the core CARLA–MATLAB/Simulink–CarSim co-simulation shown in the figure.*
+
+#### Double-lane-change demonstration
+
+We selected a double lane change in CARLA Town03 to demonstrate a vehicle dynamics test. The GIF shows the CARLA scene replay alongside synchronized CarSim traces of the vertical loads and lateral forces at the left and right front wheels.
+
+![Town03 double lane change with synchronized CarSim front tire-force plots](docs/images/evids-town03-video-plot.gif)
+
+The paper also compares the effects of low friction and a local road elevation change with standalone CarSim simulations using equivalent road inputs. [Paper § 4.1][paper-validation]
+
+### Three core mechanisms
+
+| Mechanism in the paper | Code entry point | Implementation in this repository |
+| --- | --- | --- |
+| [§ 2.2.1][paper-alignment] Reference-pose-based state alignment | [`EVIDS_core.slx`](EVIDS_core.slx) → `Coordinate conversion` | Uses the first CarSim frame as the reference for mapping the vehicle pose and four wheel-contact positions into CARLA coordinates. |
+| [§ 2.2.2][paper-multirate] Multi-rate data interaction | [`EVIDSClosedLoopSensorsV2.m` · `stepImpl`](EVIDSClosedLoopSensorsV2.m#L353-L385) | Schedules CARLA pose, rendering and sensor updates separately from tire–road queries. The supplied model updates CARLA at 20 Hz and uses adaptive ray-query rates of 10 Hz away from registered props and 100 Hz near them. Simulink reuses the latest road feedback between queries. |
+| [§ 2.2.3][paper-raycast] Ray-casting-based tire–road interaction | [`EVIDSClosedLoopSensorsV2.m` · four-wheel ray queries](EVIDSClosedLoopSensorsV2.m#L464-L491) | Uses the mapped wheel coordinates to cast a vertical ray through each tire-contact location. Road semantic labels identify the road reference, and registered prop bounds match other hits to configured surface responses. The model returns relative ground height and friction to CarSim. |
 
 ### Requirements
 
@@ -62,6 +69,8 @@ Edit the values at the top of `evids_test_initialize.m` before opening the model
 Use MATLAB single-quoted strings for paths. The model automatically calls the initialization function during loading and before simulation.
 
 ### Run the simulation
+
+See the [step-by-step quick start](README_运行步骤.md#english) for setup and the first run.
 
 1. Set the MATLAB current folder to this repository directory, or add the directory to the MATLAB path.
 2. Fill in the installation paths in `evids_test_initialize.m`.
@@ -103,20 +112,29 @@ Static prop geometry is cached after the first CARLA world update. Restart the s
 
 Road height away from props is also sampled at 10 Hz. Reduce `FarRaycastDt` when finer sampling of ordinary road irregularities is required.
 
-### Files and outputs
+See the [ray-feedback guide](README_自适应射线.md#english) for the scheduling parameters and hit-processing rules.
 
-| File or directory | Purpose |
-| --- | --- |
-| `EVIDS_core.slx` | Main simulation model. |
-| `EVIDSClosedLoopSensorsV2.m` | CARLA integration, registered props, ray feedback, and sensor interfaces. |
-| `evids_test_initialize.m` | User paths and automatic initialization. |
-| `evids_test_props.m` | Prop and surface-response configuration. |
-| `evids_test_ray_schedule.m` | Adaptive ray-query scheduling. |
-| `evids_test_resolve_ray_hits.m` | Height, friction, and detection from ray hits. |
-| `python/` | Vehicle-spawning and sensor callback support. |
-| `docs/` | Detailed interface documentation. |
+### Code and outputs
 
-Each run saves files under `results/<timestamp>/`, including raw MAT data, wheel-feedback CSV and PNG files, a numerical summary, vehicle-spawn diagnostics, and the cached prop geometry.
+| Code file | Related section or supporting role | What it does |
+| --- | --- | --- |
+| [`EVIDS_core.slx`](EVIDS_core.slx) | [§ 2.1][paper-architecture] Architecture and [§ 2.2.1][paper-alignment] state alignment | Connects the CarSim S-Function to the MATLAB System block, maps the vehicle and wheel coordinates, and routes road feedback. |
+| [`EVIDSClosedLoopSensorsV2.m`](EVIDSClosedLoopSensorsV2.m) | [§ 2.1][paper-architecture] World and sensor management and [§ 2.2][paper-workflow] runtime mechanisms | Connects to CARLA, updates the visual vehicle, manages props and sensor ports, and runs the four wheel ray queries. |
+| [`evids_test_ray_schedule.m`](evids_test_ray_schedule.m) | [§ 2.2.2][paper-multirate] Adaptive scheduling in this repository | Selects the ray-query interval using wheel-to-prop distance, speed-based look-ahead and exit hysteresis. |
+| [`evids_test_resolve_ray_hits.m`](evids_test_resolve_ray_hits.m) | [§ 2.2.3][paper-raycast] Tire–road interaction | Resolves height, friction and the prop-hit flag from ray intersections and registered prop geometry. |
+| [`evids_test_props.m`](evids_test_props.m) | [§ 3.2][paper-props] Road-condition configuration | Defines the Town04 example's prop blueprints, placement, friction and height response. |
+| [`evids_test_validate_prop_definitions.m`](evids_test_validate_prop_definitions.m) | [§ 3.2][paper-props] Prop configuration support | Checks prop definitions before spawning actors. |
+| [`evids_test_spawn_vehicle_v2.m`](evids_test_spawn_vehicle_v2.m) | [§ 2.2.1][paper-alignment] Vehicle initialization support | Calls the Python spawner with the mapped initial pose. |
+| [`python/evids_ghost_vehicle.py`](python/evids_ghost_vehicle.py) | [§ 2.2.1][paper-alignment] Vehicle initialization support | Places the kinematic CARLA vehicle at the mapped CarSim pose and records spawn diagnostics. |
+| [`python/evids_test_sensor_manager.py`](python/evids_test_sensor_manager.py) | [§ 2.1][paper-architecture] Sensor management | Handles callbacks for RGB, semantic and depth cameras and LiDAR. These sensor interfaces are optional and disabled in the supplied model. |
+| [`evids_test_initialize.m`](evids_test_initialize.m) | Simulation startup | Sets local tool paths, connection parameters and run duration, and prepares the results directory. |
+| [`evids_test_initialize_python.m`](evids_test_initialize_python.m) | [§ 2.1][paper-architecture] CARLA Python API setup | Configures MATLAB's Python environment and loads the compatible CARLA client and sensor module. |
+| [`ensure_carla_for_test.ps1`](ensure_carla_for_test.ps1) | CARLA server startup | Checks the RPC endpoint and starts the local CARLA server when required. |
+| [`evids_test_schedule_results.m`](evids_test_schedule_results.m) | Simulation logging support | Schedules result export after the Simulink run stops. |
+| [`evids_test_save_results.m`](evids_test_save_results.m) | Wheel feedback logging and inspection | Saves logged signals and wheel feedback, including height, friction and prop detection. |
+| [`requirements.txt`](requirements.txt) | Python dependencies | Pins NumPy and OpenCV versions for Python 3.7. |
+
+Run outputs are written to `results/<timestamp>/`. They include MAT data, wheel-feedback CSV and PNG files, a numerical summary, vehicle-spawn diagnostics, and the cached prop geometry.
 
 ### Paper and Citation
 
@@ -144,16 +162,23 @@ Accepted at CEVVE2026. The preprint is available on [arXiv](https://arxiv.org/ab
 
 ### 项目简介
 
-EViDS 通过 MATLAB/Simulink 连接 CARLA 环境仿真与 CarSim 车辆动力学仿真，支持智能底盘算法的开发与评估。
+要让智能底盘控制根据路况作出响应，需要结合智能驾驶传感器获取的道路和交通信息，以及高保真的底盘与轮胎动力学数据。EViDS 将两类信息接入同一个仿真闭环，支持在同一驾驶场景下开发和验证智能底盘算法。[论文第 1 节][paper-introduction]
 
-CarSim 提供车身位姿和四轮位置，CARLA 提供虚拟环境。通过四轮竖直射线获取相对地面高度（`Z`）、附着系数（`Mu`）及已登记道具命中标志，再将高度和附着反馈送回 CarSim，形成仿真闭环。
+CARLA 提供可配置的驾驶环境与相机、激光雷达等传感器数据。CarSim 求解整车及轮胎动力学响应。MATLAB/Simulink 在两套仿真器之间同步车辆状态，并将各轮接地点的局部路面高度和附着系数反馈给 CarSim。本仓库提供该框架中的联合仿真核心。[论文第 2.1 节][paper-architecture] · [查看主页框架图](#overview)
 
-主要功能：
+#### 双移线演示
 
-- CarSim 与 CARLA 之间的车身位姿及四轮坐标映射。
-- 统一道具登记，可配置附着系数及高度响应；普通道路默认 `Mu = 1`。
-- 自适应射线检测：远离道具时为 10 Hz，接近时为 100 Hz，结合速度提前量与退出滞回进行切换。
-- 保留语义、深度、双目 RGB 和激光雷达接口，默认关闭。
+平台选取 CARLA Town03 的双移线作为一个动力学测试工况进行展示。动图左侧是 CARLA 场景回放，右侧是同一次仿真中 CarSim 计算的左右前轮垂向载荷和侧向力，两者按仿真时间同步。[查看演示动图](#double-lane-change-demonstration)
+
+论文还将低附着和局部路面高程变化工况与施加等效道路输入的独立 CarSim 仿真进行了比较。[论文第 4.1 节][paper-validation]
+
+### 三个核心机制
+
+| 论文机制 | 代码入口 | 仓库中的实现 |
+| --- | --- | --- |
+| [第 2.2.1 节][paper-alignment] 基于参考位姿的状态对齐 | [`EVIDS_core.slx`](EVIDS_core.slx) → `Coordinate conversion` | 以 CarSim 首帧为参考，将车身位姿及四轮接地点转换到 CARLA 坐标系。 |
+| [第 2.2.2 节][paper-multirate] 多速率数据交互 | [`EVIDSClosedLoopSensorsV2.m` · `stepImpl`](EVIDSClosedLoopSensorsV2.m#L353-L385) | 将 CARLA 的车辆位姿、渲染、传感器更新与轮路查询分开调度。随附模型以 20 Hz 更新 CARLA，远离登记道具时以 10 Hz 查询射线，接近时升至 100 Hz。两次查询之间沿用最近一次轮路反馈。 |
+| [第 2.2.3 节][paper-raycast] 基于射线的轮胎–路面交互 | [`EVIDSClosedLoopSensorsV2.m` · 四轮射线查询](EVIDSClosedLoopSensorsV2.m#L464-L491) | 根据转换后的四轮平面坐标发射竖直向下的射线，根据道路语义标签确定道路基准，并结合登记道具包围盒匹配命中点及其路面响应。模型向 CarSim 回传相对地面高度和附着系数。 |
 
 ### 运行环境
 
@@ -192,6 +217,8 @@ python -m pip install -r requirements.txt
 路径使用 MATLAB 单引号字符串。模型加载和仿真开始前会自动调用初始化函数。
 
 ### 运行步骤
+
+首次配置和运行可参照[快速开始](README_运行步骤.md#中文)。
 
 1. 将 MATLAB 当前文件夹切换到本仓库目录，或将该目录加入 MATLAB 搜索路径。
 2. 在 `evids_test_initialize.m` 中填写自己的安装路径。
@@ -233,23 +260,40 @@ python -m pip install -r requirements.txt
 
 远离道具时，道路高度同样按 10 Hz 采样；若需要更细致地采样普通路面起伏，应缩短 `FarRaycastDt`。
 
-### 主要文件与输出
+调度参数和命中处理规则见[射线反馈说明](README_自适应射线.md#中文)。
 
-| 文件或目录 | 用途 |
-| --- | --- |
-| `EVIDS_core.slx` | 主体仿真模型。 |
-| `EVIDSClosedLoopSensorsV2.m` | CARLA 连接、道具登记、射线反馈及传感器接口。 |
-| `evids_test_initialize.m` | 本机路径填写及自动初始化。 |
-| `evids_test_props.m` | 道具及路面响应配置。 |
-| `evids_test_ray_schedule.m` | 自适应射线频率调度。 |
-| `evids_test_resolve_ray_hits.m` | 根据射线命中计算高度、附着及命中标志。 |
-| `python/` | 车辆生成及传感器回调支持代码。 |
-| `docs/` | 详细接口文档。 |
+### 模块代码与输出
 
-每次运行的结果保存在 `results/<时间戳>/`，包括原始 MAT 数据、四轮反馈 CSV 与 PNG、数值汇总、车辆生成诊断和道具几何快照。
+| 代码文件 | 论文小节或配套用途 | 实际功能 |
+| --- | --- | --- |
+| [`EVIDS_core.slx`](EVIDS_core.slx) | [第 2.1 节][paper-architecture] 总体架构与[第 2.2.1 节][paper-alignment]状态对齐 | 连接 CarSim S-Function 与 MATLAB System 模块，完成车身与四轮坐标映射及轮路反馈接线。 |
+| [`EVIDSClosedLoopSensorsV2.m`](EVIDSClosedLoopSensorsV2.m) | [第 2.1 节][paper-architecture] 场景与传感器管理及[第 2.2 节][paper-workflow]运行机制 | 连接 CARLA，更新显示车辆，管理道具和传感器端口，并执行四轮射线查询。 |
+| [`evids_test_ray_schedule.m`](evids_test_ray_schedule.m) | [第 2.2.2 节][paper-multirate] 本仓库的自适应调度 | 根据轮胎接地点与道具的距离、速度提前量及退出滞回选取射线更新周期。 |
+| [`evids_test_resolve_ray_hits.m`](evids_test_resolve_ray_hits.m) | [第 2.2.3 节][paper-raycast] 轮胎–路面交互 | 根据射线交点与登记道具几何解析高度、附着系数和道具命中标志。 |
+| [`evids_test_props.m`](evids_test_props.m) | [第 3.2 节][paper-props] 路况配置 | 定义 Town04 示例的道具蓝图、摆放位姿、附着系数及高度响应。 |
+| [`evids_test_validate_prop_definitions.m`](evids_test_validate_prop_definitions.m) | [第 3.2 节][paper-props] 道具配置配套 | 在生成道具前检查配置字段及参数。 |
+| [`evids_test_spawn_vehicle_v2.m`](evids_test_spawn_vehicle_v2.m) | [第 2.2.1 节][paper-alignment] 车辆初始化配套 | 使用映射后的初始位姿调用 Python 生成车辆。 |
+| [`python/evids_ghost_vehicle.py`](python/evids_ghost_vehicle.py) | [第 2.2.1 节][paper-alignment] 车辆初始化配套 | 在映射后的 CarSim 位姿放置 CARLA 显示车辆，并记录生成诊断。 |
+| [`python/evids_test_sensor_manager.py`](python/evids_test_sensor_manager.py) | [第 2.1 节][paper-architecture] 传感器管理 | 处理 RGB、语义、深度相机及激光雷达的回调。随附模型默认关闭这些可选传感器。 |
+| [`evids_test_initialize.m`](evids_test_initialize.m) | 仿真启动配套 | 配置本机工具路径、连接参数与仿真时长，并创建结果目录。 |
+| [`evids_test_initialize_python.m`](evids_test_initialize_python.m) | [第 2.1 节][paper-architecture] CARLA Python 接口初始化 | 在 MATLAB 中配置 Python 环境，并加载兼容的 CARLA 客户端和传感器模块。 |
+| [`ensure_carla_for_test.ps1`](ensure_carla_for_test.ps1) | CARLA 服务启动配套 | 检查 RPC 端口，并在需要时启动本地 CARLA 服务。 |
+| [`evids_test_schedule_results.m`](evids_test_schedule_results.m) | 仿真数据保存配套 | 在 Simulink 停止运行后调度结果导出。 |
+| [`evids_test_save_results.m`](evids_test_save_results.m) | 轮路反馈记录与检查 | 保存仿真记录和四轮反馈，包括高度、附着系数与道具命中。 |
+| [`requirements.txt`](requirements.txt) | Python 运行依赖 | 指定与 Python 3.7 配合使用的 NumPy 和 OpenCV 版本。 |
 
-### 引用
+运行结果输出到 `results/<时间戳>/`，包括 MAT 数据、四轮反馈 CSV 与 PNG、数值汇总、车辆生成诊断及道具几何快照。
 
 ### 论文与引用
 
 如果您在研究中使用 EViDS，请引用《EViDS：面向智能底盘开发的环境—车辆动力学一体化仿真平台》。预印本可在 [arXiv](https://arxiv.org/abs/2611.17660) 查看，也可下载 [PDF](https://arxiv.org/pdf/2611.17660)。BibTeX 见[论文引用](#paper-and-citation)。
+
+[paper-introduction]: https://arxiv.org/html/2611.17660v1#S1
+[paper-architecture]: https://arxiv.org/html/2611.17660v1#S2.SS1
+[paper-architecture-figure]: https://arxiv.org/html/2611.17660v1#S2.F1
+[paper-workflow]: https://arxiv.org/html/2611.17660v1#S2.SS2
+[paper-alignment]: https://arxiv.org/html/2611.17660v1#S2.SS2.SSS1
+[paper-multirate]: https://arxiv.org/html/2611.17660v1#S2.SS2.SSS2
+[paper-raycast]: https://arxiv.org/html/2611.17660v1#S2.SS2.SSS3
+[paper-props]: https://arxiv.org/html/2611.17660v1#S3.SS2
+[paper-validation]: https://arxiv.org/html/2611.17660v1#S4.SS1
