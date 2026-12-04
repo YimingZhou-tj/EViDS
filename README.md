@@ -17,7 +17,7 @@ CarSim provides the vehicle pose and four-wheel positions. CARLA supplies the vi
 *Town03 double lane change in CARLA, with synchronized front-wheel vertical loads and lateral forces from CarSim.*
 #相关结果在特定工况下经过验证，没有什么问题，一句话说明。
 *CARLA Town03 双移线场景，右侧同步显示 CarSim 计算的左右前轮垂向载荷与侧向力。*
-
+#不同模块对应的论文几节，在这里引用说明
 Main features:
 
 - Vehicle pose and wheel-coordinate mapping between CarSim and CARLA.
