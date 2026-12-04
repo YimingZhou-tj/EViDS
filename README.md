@@ -10,11 +10,12 @@
 EViDS integrates CARLA environment simulation with CarSim vehicle dynamics through MATLAB/Simulink to support the development and evaluation of intelligent chassis algorithms.
 
 CarSim provides the vehicle pose and four-wheel positions. CARLA supplies the virtual environment, and vertical wheel rays return relative ground height (`Z`), friction coefficient (`Mu`), and registered-prop detection flags to Simulink. Height and friction feedback are passed back to CarSim to form the simulation loop.
-
+#介绍整体理念，平台框图放在首页
 ![Town03 double lane change with synchronized CarSim tire-force plots](docs/images/evids-town03-video-plot.gif)
-
+#下面这个图介绍动力学测试工况
+#再加一份教程
 *Town03 double lane change in CARLA, with synchronized front-wheel vertical loads and lateral forces from CarSim.*
-
+#相关结果在特定工况下经过验证，没有什么问题，一句话说明。
 *CARLA Town03 双移线场景，右侧同步显示 CarSim 计算的左右前轮垂向载荷与侧向力。*
 
 Main features:
