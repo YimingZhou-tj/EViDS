@@ -8,29 +8,30 @@
 
 ### Overview
 
-Intelligent chassis control that responds to road and traffic conditions needs both observations from automated-driving sensors and high-fidelity chassis and tire dynamics data. EViDS brings these together in a closed-loop simulation so that algorithms can be developed and evaluated under the same driving conditions. [Paper § 1][paper-introduction]
+EViDS is a co-simulation platform for developing and testing chassis control algorithms that respond to the driving environment. It brings automated-driving sensor observations and high-fidelity vehicle and tire dynamics into the same closed loop. [Paper § 1][paper-introduction]
 
-CARLA provides configurable driving environments and sensor data, including camera and LiDAR observations. CarSim computes the vehicle and tire dynamics. MATLAB/Simulink synchronizes the vehicle state across the two simulators and feeds the local road height and friction at each wheel back to CarSim. [Paper § 2.1][paper-architecture]
+CARLA simulates the driving scene and its sensors, including cameras and LiDAR. CarSim computes the vehicle's response. MATLAB/Simulink synchronizes the vehicle state between the two simulators and feeds the road height and friction at each wheel back to CarSim. [Paper § 2.1][paper-architecture]
 
-![EViDS platform architecture linking CarSim dynamics, MATLAB/Simulink integration, CARLA environments and sensors, and external Python tools](![Overall architecture of EViDS](docs/images/evids-platform-architecture.png))
+![Overall architecture of EViDS](docs/images/evids-platform-architecture.png)
 
-*[Figure 1 in the paper][paper-architecture-figure]. This repository provides the core CARLA–MATLAB/Simulink–CarSim co-simulation shown in the figure.*
+*EViDS platform architecture ([Fig. 1 in the paper][paper-architecture-figure]). This repository contains the core co-simulation model.*
 
 #### Double-lane-change demonstration
 
-We selected a double lane change in CARLA Town03 to demonstrate a vehicle dynamics test. The GIF shows the CARLA scene replay alongside synchronized CarSim traces of the vertical loads and lateral forces at the left and right front wheels.
+The demo shows a double lane change in CARLA's Town03. The synchronized CarSim plots show how the vertical load and lateral force at each front wheel change during the maneuver.
 
 ![Town03 double lane change with synchronized CarSim front tire-force plots](docs/images/evids-town03-video-plot.gif)
 
-The paper also compares the effects of low friction and a local road elevation change with standalone CarSim simulations using equivalent road inputs. [Paper § 4.1][paper-validation]
+The paper reports separate validation tests for changes in road friction and elevation. [Paper § 4.1][paper-validation]
 
 ### Three core mechanisms
 
-| Mechanism in the paper | Code entry point | Implementation in this repository |
-| --- | --- | --- |
-| [§ 2.2.1][paper-alignment] Reference-pose-based state alignment | [`EVIDS_core.slx`](EVIDS_core.slx) → `Coordinate conversion` | Uses the first CarSim frame as the reference for mapping the vehicle pose and four wheel-contact positions into CARLA coordinates. |
-| [§ 2.2.2][paper-multirate] Multi-rate data interaction | [`EVIDSClosedLoopSensorsV2.m` · `stepImpl`](EVIDSClosedLoopSensorsV2.m#L353-L385) | Schedules CARLA pose, rendering and sensor updates separately from tire–road queries. The supplied model updates CARLA at 20 Hz and uses adaptive ray-query rates of 10 Hz away from registered props and 100 Hz near them. Simulink reuses the latest road feedback between queries. |
-| [§ 2.2.3][paper-raycast] Ray-casting-based tire–road interaction | [`EVIDSClosedLoopSensorsV2.m` · four-wheel ray queries](EVIDSClosedLoopSensorsV2.m#L464-L491) | Uses the mapped wheel coordinates to cast a vertical ray through each tire-contact location. Road semantic labels identify the road reference, and registered prop bounds match other hits to configured surface responses. The model returns relative ground height and friction to CarSim. |
+- **Reference-pose alignment** · [Paper § 2.2.1][paper-alignment] · [`Coordinate conversion`](EVIDS_core.slx)\
+  Maps the vehicle pose and four wheel contact points from CarSim to CARLA using the initial pose.
+- **Multi-rate data exchange** · [Paper § 2.2.2][paper-multirate] · [`stepImpl`](EVIDSClosedLoopSensorsV2.m#L353-L385)\
+  Updates the CARLA scene and sensors on a separate schedule from the road queries.
+- **Ray-cast tire–road feedback** · [Paper § 2.2.3][paper-raycast] · [Four-wheel ray queries](EVIDSClosedLoopSensorsV2.m#L464-L491)\
+  Uses downward rays at the tire contact points to obtain road height and friction for CarSim.
 
 ### Requirements
 
@@ -174,11 +175,12 @@ CARLA 提供可配置的驾驶环境与相机、激光雷达等传感器数据�
 
 ### 三个核心机制
 
-| 论文机制 | 代码入口 | 仓库中的实现 |
-| --- | --- | --- |
-| [第 2.2.1 节][paper-alignment] 基于参考位姿的状态对齐 | [`EVIDS_core.slx`](EVIDS_core.slx) → `Coordinate conversion` | 以 CarSim 首帧为参考，将车身位姿及四轮接地点转换到 CARLA 坐标系。 |
-| [第 2.2.2 节][paper-multirate] 多速率数据交互 | [`EVIDSClosedLoopSensorsV2.m` · `stepImpl`](EVIDSClosedLoopSensorsV2.m#L353-L385) | 将 CARLA 的车辆位姿、渲染、传感器更新与轮路查询分开调度。随附模型以 20 Hz 更新 CARLA，远离登记道具时以 10 Hz 查询射线，接近时升至 100 Hz。两次查询之间沿用最近一次轮路反馈。 |
-| [第 2.2.3 节][paper-raycast] 基于射线的轮胎–路面交互 | [`EVIDSClosedLoopSensorsV2.m` · 四轮射线查询](EVIDSClosedLoopSensorsV2.m#L464-L491) | 根据转换后的四轮平面坐标发射竖直向下的射线，根据道路语义标签确定道路基准，并结合登记道具包围盒匹配命中点及其路面响应。模型向 CarSim 回传相对地面高度和附着系数。 |
+- **基于参考位姿的状态对齐** · [论文第 2.2.1 节][paper-alignment] · [`Coordinate conversion`](EVIDS_core.slx)\
+  以初始位姿为参考，将车身位姿和四轮接地点从 CarSim 映射到 CARLA。
+- **多速率数据交互** · [论文第 2.2.2 节][paper-multirate] · [`stepImpl`](EVIDSClosedLoopSensorsV2.m#L353-L385)\
+  CARLA 场景和传感器更新、轮下路面查询采用独立的更新周期。
+- **基于射线的轮路交互** · [论文第 2.2.3 节][paper-raycast] · [四轮射线查询](EVIDSClosedLoopSensorsV2.m#L464-L491)\
+  通过轮下射线获取路面高度和附着系数，反馈给 CarSim。
 
 ### 运行环境
 
