@@ -28,8 +28,8 @@ The two clips below use the same driver model and double-lane-change road setup.
 </p>
 
 <p align="center">
-  <img src="docs/images/carsim双移线示意.gif" alt="Double lane change in standalone CarSim">
-  <br><em>Standalone CarSim simulation</em>
+  <img src="docs/images/carsim-standalone-video-plot.gif" alt="Double lane change with synchronized native Video + Plot in standalone CarSim">
+  <br><em>Standalone CarSim Video + Plot</em>
 </p>
 
 In separate validation tests with equivalent road inputs, the vehicle dynamics responses from EViDS and standalone CarSim agreed closely under the selected low-friction and local road-elevation conditions. [Paper § 4.1][paper-validation]
@@ -44,6 +44,20 @@ These mechanisms govern the exchange of vehicle states and road feedback among C
   Coordinates the CARLA scene and sensor updates separately from the tire–road queries.
 - **Ray-based tire–road interaction** · [Paper § 2.2.3][paper-raycast] · [Four-wheel ray queries](EVIDSClosedLoopSensorsV2.m#L464-L491)\
   Queries road height and friction at the wheel contact points in CARLA and feeds them back to CarSim.
+
+### Scenario selection and reference paths
+
+The scenario GUI lets you select a CARLA map, scene and maneuver, preview the reference path and its endpoints, and export it for use in a test setup. The example below uses `Town03 → Mixed urban route → Curve following | 1`. [GUI quick start and code map](scenario_selection/README.md#english) · [Paper § 3.1][paper-scenarios]
+
+<p align="center">
+  <img src="docs/images/evids-scenario-selection.png" width="900" alt="EViDS scenario GUI showing the Town03 curve-following reference path and endpoints">
+  <br><em>Selected maneuver and reference path</em>
+</p>
+
+<p align="center">
+  <img src="docs/images/evids-scenario-selection.gif" width="900" alt="EViDS workflow for choosing the Town03 map, scene and maneuver and generating the path">
+  <br><em>Selecting a map, scene and maneuver and generating the full path</em>
+</p>
 
 ### Requirements
 
@@ -199,6 +213,10 @@ EViDS 是面向智能底盘开发的环境–车辆动力学一体化仿真平�
 - **基于射线的轮路交互** · [论文第 2.2.3 节][paper-raycast] · [四轮射线查询](EVIDSClosedLoopSensorsV2.m#L464-L491)\
   通过 CARLA 中的轮下射线获取路面高度和附着系数，并反馈给 CarSim。
 
+### 工况配置与参考路径
+
+工况选择界面可按 CARLA 地图、场景和工况筛选参考路径，预览曲线及起终点，并导出完整路径。示例采用 `Town03 → Mixed urban route → Curve following | 1`。[查看界面和操作演示](#scenario-selection-and-reference-paths) · [GUI 运行说明与代码](scenario_selection/README.md#中文) · [论文第 3.1 节][paper-scenarios]
+
 ### 运行环境
 
 <table align="center">
@@ -319,3 +337,4 @@ python -m pip install -r requirements.txt
 [paper-raycast]: https://arxiv.org/html/2611.17660v1#S2.SS2.SSS3
 [paper-props]: https://arxiv.org/html/2611.17660v1#S3.SS2
 [paper-validation]: https://arxiv.org/html/2611.17660v1#S4.SS1
+[paper-scenarios]: https://arxiv.org/html/2611.17660v1#S3.SS1
