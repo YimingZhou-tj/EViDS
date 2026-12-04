@@ -12,7 +12,7 @@ Intelligent chassis control that responds to road and traffic conditions needs b
 
 CARLA provides configurable driving environments and sensor data, including camera and LiDAR observations. CarSim computes the vehicle and tire dynamics. MATLAB/Simulink synchronizes the vehicle state across the two simulators and feeds the local road height and friction at each wheel back to CarSim. [Paper § 2.1][paper-architecture]
 
-![EViDS platform architecture linking CarSim dynamics, MATLAB/Simulink integration, CARLA environments and sensors, and external Python tools](docs/images/evids-platform-architecture.png)
+![EViDS platform architecture linking CarSim dynamics, MATLAB/Simulink integration, CARLA environments and sensors, and external Python tools](docs/images/Architecture.pdf)
 
 *[Figure 1 in the paper][paper-architecture-figure]. This repository provides the core CARLA–MATLAB/Simulink–CarSim co-simulation shown in the figure.*
 
