@@ -8,7 +8,11 @@
 
 ## Overview
 
-EViDS combines the driving environment and sensor observations of CARLA with the high-fidelity vehicle and tire dynamics of CarSim for intelligent chassis development. In the closed loop, the simulators exchange the vehicle pose, wheel contact positions, and local road height and friction. The platform also provides scenario configuration, synchronized data acquisition, and algorithm interfaces.
+Intelligent chassis development increasingly requires the integration of environmental and perception information with high-fidelity vehicle dynamics to support environment-aware chassis control. Existing autonomous-driving simulators and professional vehicle dynamics tools generally serve different purposes, making it difficult to integrate environmental information, vehicle dynamics, and chassis algorithms.
+
+EViDS is an Environment–Vehicle Dynamics Integrated Simulation Platform for Intelligent Chassis Development. It integrates CARLA-based environment and sensor simulation with CarSim-based high-fidelity vehicle dynamics. Reference-pose-based state alignment and multi-rate interaction maintain spatial and temporal consistency, while ray-casting-based tire–road interaction transfers environmental information to the vehicle dynamics model. Scenario configuration, synchronized data acquisition, and algorithm interfaces further support intelligent chassis development.
+
+The paper evaluates EViDS through environment–dynamics interaction tests with comparisons against standalone CarSim, as well as intelligent chassis applications. The results show that EViDS preserves vehicle dynamics characteristics, reliably transfers environmental information, and supports online closed-loop intelligent chassis control, providing a unified simulation basis for intelligent chassis development and validation. [Paper (arXiv)](https://arxiv.org/abs/2611.17660)
 
 ![Overall architecture of EViDS](docs/images/evids-platform-architecture.png)
 
