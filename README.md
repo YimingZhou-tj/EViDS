@@ -96,7 +96,9 @@ Accepted at CEVVE2026. The preprint is available on [arXiv](https://arxiv.org/ab
 
 ## License and help
 
-Repository license selection is pending. For setup or reproducibility questions, open an issue with the workflow, software versions and relevant diagnostics. [GitHub Issues](https://github.com/YimingZhou-tj/EViDS/issues) · [Changelog](CHANGELOG.md)
+The repository license has not yet been selected. Once the terms and their scope are confirmed by the project maintainer, a LICENSE file will be added at the repository root and this section will be updated. Third-party software and assets remain subject to their respective license terms.
+
+For setup or reproducibility questions, open an issue with the workflow, software versions and relevant diagnostics. [GitHub Issues](https://github.com/YimingZhou-tj/EViDS/issues) · [Changelog](CHANGELOG.md)
 
 [paper-introduction]: https://arxiv.org/html/2611.17660v1#S1
 [paper-architecture]: https://arxiv.org/html/2611.17660v1#S2.SS1

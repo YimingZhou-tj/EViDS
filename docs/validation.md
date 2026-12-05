@@ -13,7 +13,7 @@
 | Optional CARLA sensor capture and alternative road conditions | Python | Sensor frame telemetry and ray feedback are covered with simulated interfaces | Covered by code and targeted tests. The live Town04 case used ordinary roads with sensors off. |
 | GUI map and reference-path selection | Python GUI | Interface assets and implementation retained from the reviewed revision | The [existing GUI demonstration](../README.md#scenario-selection-and-reference-paths) shows Town03 curve following. |
 
-The Simulink short-run attempt reached model initialization and timed out on a CARLA RPC during block setup. Subsequent CARLA readiness probes also timed out. Full Simulink co-simulation remains pending.
+The Simulink short-run attempt reached model initialization and timed out on a CARLA RPC during block setup. Subsequent CARLA readiness probes also timed out. Full Simulink co-simulation has not been validated for this revision. By the project maintainer's decision, additional full-run validation is outside the scope of this update and is not a prerequisite for this merge.
 
 The pre-change Python 3.7 suite executed 55 tests with 51 passes, 0 failures and 4 skips. The revised default suite executed 63 tests with 59 passes, 0 failures and the same 4 skips. With the licensed solver and both configurations, all 63 passed with 0 skips. The [Actions workflow](../.github/workflows/python-tests.yml) runs the default suite on the Windows 2022 runner with Python 3.7.9 x64. GitHub Actions results are reported on the corresponding run.
 
@@ -28,6 +28,6 @@ The pre-change Python 3.7 suite executed 55 tests with 51 passes, 0 failures and
 | 可选 CARLA 传感器与其他路面模式 | Python | 模拟接口覆盖传感器帧记录及轮路反馈 | Town04 实跑为普通路面，关闭传感器。其他模式见对应代码和专项测试。 |
 | 工况界面、地图与路径选择 | Python GUI | GUI 代码和输入资产沿用审阅提交 | [现有 GUI 演示](../README.zh-CN.md#工况配置与参考路径)展示 Town03 弯道跟随。 |
 
-Simulink 短时测试完成模型初始化后，在 System 模块设置阶段遇到 CARLA RPC 超时，后续 CARLA 就绪检查也超时。完整 Simulink 联仿仍待验证。
+Simulink 短时测试完成模型初始化后，在 System 模块设置阶段遇到 CARLA RPC 超时，后续 CARLA 就绪检查也超时。本版本尚未完成完整 Simulink 联仿验证。根据项目负责人的决定，本轮不再追加该验证，也不将其作为本次合并的前置条件。
 
 修改前 Python 3.7 默认套件共 55 项，51 项通过、0 项失败、4 项跳过。修改后默认套件共 63 项，59 项通过、0 项失败，同样跳过 4 项。配置真实求解器和两份本机配置后，63 项全部通过，0 项跳过。[Actions 工作流](../.github/workflows/python-tests.yml)在 Windows 2022 运行器上用 64 位 Python 3.7.9 执行默认套件，云端结果以对应的工作流运行记录为准。

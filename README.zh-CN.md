@@ -75,7 +75,9 @@
 
 ## 许可与帮助
 
-仓库许可待项目负责人确定。遇到配置或复现问题，可在 Issues 中注明所用路线、软件版本和相关诊断信息。[GitHub Issues](https://github.com/YimingZhou-tj/EViDS/issues) · [变更日志](CHANGELOG.md)
+仓库许可证尚待项目负责人确定。正式条款及其适用范围确定后，将在仓库根目录添加 LICENSE 文件，并同步更新本节。第三方软件和素材仍适用各自的许可条款。
+
+遇到配置或复现问题，可在 Issues 中注明所用路线、软件版本和相关诊断信息。[GitHub Issues](https://github.com/YimingZhou-tj/EViDS/issues) · [变更日志](CHANGELOG.md)
 
 [paper-introduction]: https://arxiv.org/html/2611.17660v1#S1
 [paper-architecture]: https://arxiv.org/html/2611.17660v1#S2.SS1
