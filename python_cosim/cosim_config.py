@@ -104,18 +104,25 @@ def _legacy_config(data):
     )
 
 
-def load_config(path):
+def read_config(path):
     config_path = _absolute(path)
     if not os.path.isfile(config_path):
         raise ConfigError("Configuration file does not exist: {}".format(config_path))
     try:
-        with open(config_path, "r", encoding="utf-8") as stream:
-            data = json.load(stream)
-        return _new_config(data) if "run_source" in data else _legacy_config(data)
+        # 运行参数与归档快照来自同一次读取，避免文件恰好被编辑时记录错配。
+        with open(config_path, "rb") as stream:
+            source = stream.read()
+        data = json.loads(source.decode("utf-8"))
+        config = _new_config(data) if "run_source" in data else _legacy_config(data)
+        return config, data, source
     except ConfigError:
         raise
     except (KeyError, OSError, TypeError, ValueError) as exc:
         raise ConfigError("Cannot read configuration file {}: {}".format(config_path, exc))
+
+
+def load_config(path):
+    return read_config(path)[0]
 
 
 def validate_runtime(executable, pointer_bits, required_env):
