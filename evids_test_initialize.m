@@ -1,45 +1,35 @@
 function evids_test_initialize(modelName, phase)
-% 模型自动调用，无需手动执行。使用者只需修改下面的本机安装路径。
-% ==================== 按自己的安装目录填写 ====================
-env.PythonExe = '';     % 64位Python 3.7的python.exe完整路径
-env.CarlaEgg = '';      % CARLA 0.9.11/Python 3.7客户端egg；已安装客户端可留空
-env.CarlaExe = '';      % CarlaUE4.exe完整路径；AutoStartCarla=false时可留空
-env.CarSimSolvers = ''; % 包含Solver_SF.slx或Solver_SF.mdl的CarSim求解器目录
-env.CarlaHost = 'localhost';
-env.CarlaPort = 2000;
-env.AutoStartCarla = true;
-env.StopTime = 5;        % 仿真时长，单位秒
-% ============================================================
+% 模型自动调用。本机路径与运行参数由同目录的 evids_local_config.m 提供。
 if nargin < 2; phase = 'run'; end
 phase = validatestring(phase, {'load','run'});
 root = fileparts(mfilename('fullpath'));
 addpath(root);
+if strcmp(phase, 'run')
+    % 在读取配置前清除旧目录，避免本次初始化失败后 StopFcn 误写上一轮结果。
+    evalin('base', 'clear EVIDS_TEST_RUN_FOLDER');
+end
+env = readLocalConfig(fullfile(root, 'evids_local_config.m'));
 if isempty(env.CarSimSolvers) || ...
         ~(isfile(fullfile(env.CarSimSolvers,'Solver_SF.slx')) || ...
           isfile(fullfile(env.CarSimSolvers,'Solver_SF.mdl')))
     error('EVIDS:CarSimPath', ...
-        'Fill in env.CarSimSolvers at the top of evids_test_initialize.m. It must contain Solver_SF.slx or Solver_SF.mdl.');
+        'Set env.CarSimSolvers in evids_local_config.m to the folder containing Solver_SF.slx or Solver_SF.mdl.');
 end
 addpath(env.CarSimSolvers);
+if isempty(env.PythonExe) || ~isfile(env.PythonExe)
+    error('EVIDS:PythonPath', ...
+        'Set env.PythonExe in evids_local_config.m to the 64-bit Python 3.7 executable.');
+end
 if strcmp(phase, 'load')
-    if isempty(env.PythonExe) || ~isfile(env.PythonExe)
-        error('EVIDS:PythonPath', 'Fill in env.PythonExe at the top of evids_test_initialize.m.');
-    end
     % 在System类解析之前选择正确解释器及客户端；此处不连接/启动CARLA世界。
     evids_test_initialize_python(env.PythonExe, env.CarlaEgg);
     return;
 end
-% If initialization fails, StopFcn must not overwrite an earlier run's folder.
-evalin('base', 'clear EVIDS_TEST_RUN_FOLDER');
-if isempty(env.PythonExe) || ~isfile(env.PythonExe)
-    error('EVIDS:PythonPath', 'Fill in env.PythonExe at the top of evids_test_initialize.m.');
-end
-validateattributes(env.StopTime, {'numeric'}, {'scalar','real','finite','positive'});
-validateattributes(env.CarlaPort, {'numeric'}, {'scalar','integer','>=',1,'<=',65535});
 evids_test_initialize_python(env.PythonExe, env.CarlaEgg);
 if env.AutoStartCarla
     if isempty(env.CarlaExe) || ~isfile(env.CarlaExe)
-        error('EVIDS:CarlaExePath', 'Fill in env.CarlaExe or set env.AutoStartCarla=false.');
+        error('EVIDS:CarlaExePath', ...
+            'Set env.CarlaExe or env.AutoStartCarla=false in evids_local_config.m.');
     end
     command = sprintf(['powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%s" ', ...
         '-CarlaExe "%s" -CarlaHost "%s" -CarlaPort %d'], ...
@@ -75,4 +65,45 @@ metadata = struct('Model', modelName, ...
     'CarlaPort', env.CarlaPort);
 save(fullfile(runFolder, 'run_configuration.mat'), 'metadata');
 fprintf('EVIDS test output folder: %s\n', runFolder);
+end
+
+function env = readLocalConfig(configPath)
+if ~isfile(configPath)
+    error('EVIDS:LocalConfigMissing', ...
+        ['Copy evids_local_config.example.m to evids_local_config.m beside the model. ', ...
+         'Set env.PythonExe and env.CarSimSolvers, plus env.CarlaEgg and env.CarlaExe as needed. ', ...
+         'Expected configuration: %s'], configPath);
+end
+env = struct();
+run(configPath);
+required = {'PythonExe','CarlaEgg','CarlaExe','CarSimSolvers', ...
+    'CarlaHost','CarlaPort','AutoStartCarla','StopTime'};
+if ~isstruct(env) || ~isscalar(env)
+    error('EVIDS:LocalConfigType', 'evids_local_config.m must define a scalar env struct.');
+end
+missing = required(~isfield(env, required));
+if ~isempty(missing)
+    error('EVIDS:LocalConfigFields', ...
+        'Missing fields in evids_local_config.m: env.%s', strjoin(missing, ', env.'));
+end
+for k = 1:5
+    name = required{k};
+    value = env.(name);
+    if isstring(value) && isscalar(value) && ~ismissing(value)
+        value = char(value);
+    end
+    if ~ischar(value) || ~(isrow(value) || isempty(value))
+        error('EVIDS:LocalConfigType', 'env.%s must be text in evids_local_config.m.', name);
+    end
+    env.(name) = value;
+end
+if isempty(strtrim(env.CarlaHost))
+    error('EVIDS:LocalConfigType', 'env.CarlaHost must name a CARLA host.');
+end
+validateattributes(env.CarlaPort, {'numeric'}, {'scalar','integer','>=',1,'<=',65535}, ...
+    mfilename, 'env.CarlaPort');
+validateattributes(env.AutoStartCarla, {'logical','numeric'}, {'scalar','binary'}, ...
+    mfilename, 'env.AutoStartCarla');
+validateattributes(env.StopTime, {'numeric'}, {'scalar','real','finite','positive'}, ...
+    mfilename, 'env.StopTime');
 end
