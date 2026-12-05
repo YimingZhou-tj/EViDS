@@ -2,7 +2,7 @@
 
 **EViDS: An Environment-Vehicle Dynamics Integrated Simulation Platform for Intelligent Chassis Development**
 
-[English](#english) | [中文](#中文) | [Paper (arXiv)](https://arxiv.org/abs/2611.17660) | [PDF](https://arxiv.org/pdf/2611.17660)
+[English](#english) | [中文](#中文) | [Run EViDS](#choose-a-co-simulation-workflow) · [运行方式](#选择联仿方案) | [Paper (arXiv)](https://arxiv.org/abs/2611.17660) | [PDF](https://arxiv.org/pdf/2611.17660)
 
 ## English
 
@@ -16,7 +16,7 @@ The paper evaluates EViDS through environment–dynamics interaction tests with 
 
 ![Overall architecture of EViDS](docs/images/evids-platform-architecture.png)
 
-*EViDS platform architecture ([Fig. 1 in the paper][paper-architecture-figure]).*
+*MATLAB/Simulink architecture of EViDS ([Fig. 1 in the paper][paper-architecture-figure]).*
 
 <a name="double-lane-change-demonstration"></a>
 
@@ -34,20 +34,33 @@ The two clips below use the same driver model and double-lane-change road setup.
 
 In separate validation tests with equivalent road inputs, the vehicle dynamics responses from EViDS and standalone CarSim agreed closely under the selected low-friction and local road-elevation conditions. [Paper § 4.1][paper-validation]
 
+### Choose a co-simulation workflow
+
+Both workflows use CARLA for the driving environment and sensors and CarSim for vehicle and tire dynamics. Choose the entry point that fits where you develop and run your controller.
+
+| Workflow | How to start | Guide |
+| --- | --- | --- |
+| MATLAB/Simulink | Use the CarSim S-Function in `EVIDS_core.slx`. In CarSim, select **Send to Simulink**, then run the model in Simulink. | [MATLAB/Simulink setup](#matlabsimulink-workflow) |
+| Python | Generate the CarSim case with **Run Math**. The Python runner loads the 64-bit CarSim solver DLL and exchanges data with CARLA through its Python API. | [Python setup](#python-co-simulation) |
+
+The Simulink model calls the CARLA helpers under [`python/`](python/). The standalone runner and its configuration are under [`python_cosim/`](python_cosim/).
+
 ### Three cross-platform interaction mechanisms
 
-These mechanisms govern the exchange of vehicle states and road feedback among CarSim, MATLAB/Simulink, and CARLA along the signal paths shown in the architecture figure. [Paper § 2.2][paper-workflow]
+The three mechanisms govern vehicle-state exchange and road feedback along the signal paths in Figure 1. The figure shows the MATLAB/Simulink implementation described in the paper. [Paper § 2.2][paper-workflow]
 
-- **Reference-pose alignment** · [Paper § 2.2.1][paper-alignment] · [`Coordinate conversion`](EVIDS_core.slx)\
-  Uses the initial pose to map the vehicle pose and four wheel contact points from CarSim to CARLA.
-- **Multi-rate data interaction** · [Paper § 2.2.2][paper-multirate] · [`stepImpl`](EVIDSClosedLoopSensorsV2.m#L353-L385)\
-  Coordinates the CARLA scene and sensor updates separately from the tire–road queries.
-- **Ray-based tire–road interaction** · [Paper § 2.2.3][paper-raycast] · [Four-wheel ray queries](EVIDSClosedLoopSensorsV2.m#L464-L491)\
-  Queries road height and friction at the wheel contact points in CARLA and feeds them back to CarSim.
+- **Reference-pose alignment** · [Paper § 2.2.1][paper-alignment]  
+  Maps the vehicle pose and four wheel contact points from CarSim to CARLA using the initial pose as the reference. [Simulink `Coordinate conversion`](EVIDS_core.slx) · [Python `CarSimToCarlaMapper`](python_cosim/coordinate_mapping.py#L8)
+- **Multi-rate data interaction** · [Paper § 2.2.2][paper-multirate]  
+  Schedules CARLA scene and sensor updates separately from tire–road queries. [MATLAB `stepImpl`](EVIDSClosedLoopSensorsV2.m#L353-L385) · [Python `MultiRateSchedule`](python_cosim/multirate.py)
+- **Ray-based tire–road interaction** · [Paper § 2.2.3][paper-raycast]  
+  Uses downward rays at the four tire contact points to estimate local road height and friction for CarSim. [MATLAB four-wheel ray queries](EVIDSClosedLoopSensorsV2.m#L464-L491) · [Python `sample_surface`](python_cosim/carla_bridge.py#L334)
 
 ### Scenario selection and reference paths
 
 The scenario GUI lets you select a CARLA map, scene and maneuver, preview the reference path and its endpoints, and export it for use in a test setup. The example below uses `Town03 → Mixed urban route → Curve following | 1`. [GUI quick start and code map](scenario_selection/README.md#english) · [Paper § 3.1][paper-scenarios]
+
+Use the exported CSV or MAT data when preparing the road or driver path in the selected CarSim case.
 
 <p align="center">
   <img src="docs/images/evids-scenario-selection.png" width="900" alt="EViDS scenario GUI showing the Town03 curve-following reference path and endpoints">
@@ -59,7 +72,30 @@ The scenario GUI lets you select a CARLA map, scene and maneuver, preview the re
   <br><em>Selecting a map, scene and maneuver and generating the full path</em>
 </p>
 
-### Requirements
+### Python co-simulation
+
+The Python workflow runs the vehicle–environment loop from a terminal. The selected CarSim case supplies the vehicle, road, initial pose and native driver. Python maps the vehicle pose and wheel contact points into CARLA, then feeds the sampled road height and longitudinal and lateral friction values back to CarSim. An optional Python controller can provide a steering command through `imports.steering`.
+
+1. Use Windows x64 with 64-bit Python 3.7, CARLA 0.9.11 and its matching Python client, and a licensed CarSim 2019 installation with `carsim_64.dll`. Create or activate the `carla_env` Conda environment. [Environment definition](python_cosim/environment.yml)
+2. Select the vehicle, driver and road in CarSim, then run **Run Math** to generate the case files. In `python_cosim/`, copy the template to `full_cosim_config.json`. Set `run_source.carsim_simfile` to the generated `simfile.sim`, set `run_source.solver_dll` to the local DLL, and choose the matching `carla.map`. Match the case's road, initial position and heading to the CARLA map. Use ASCII paths for the CarSim case and the local configuration directory. [Configuration template](python_cosim/full_cosim_config.example.json)
+3. Start CARLA, then run the following commands from `python_cosim/` in the activated environment.
+
+   ```powershell
+   python verify_environment.py --config full_cosim_config.json --check-server
+   python run_carla_carsim.py --config full_cosim_config.json --duration 6
+   ```
+
+The template uses ordinary roads with μ = 1. It queries tire–road feedback and records CarSim states every **1 ms** of simulation time. CARLA world, visual pose and enabled sensor sampling update every **50 ms**. Set the periods as integer multiples of the native CarSim solver step. The supplied template targets a 1 ms solver step. Use `carla.surface` to configure low-friction or elevated road sections and `carla.sensors` to enable semantic, depth, stereo RGB or LiDAR data.
+
+The runner writes CarSim states, CARLA frame records, sampled lane data and a run summary to `outputs/full_python/` beside the local configuration. It also writes native CarSim results under `outputs/`. Use `--publish-results` to update the case's `LastRun` results with a backup. The Python workflow was checked in a six-second Town04 run on ordinary roads. [Python run guide and result files](python_cosim/README.md#english)
+
+- **Solver interface and case preparation.** Loads the VehicleSim DLL and prepares a working copy of the selected case. [Solver adapter](python_cosim/carsim_adapter.py) · [Case preparation](python_cosim/prepare_run.py)
+- **Run control and recording.** Orchestrates solver steps, CARLA and the controller, and records synchronized samples. [Runner](python_cosim/run_carla_carsim.py) · [Recorder](python_cosim/recorder.py)
+- **Controller examples.** Provides Python steering-controller examples and a loader for user-defined controllers. [Examples](python_cosim/controllers/) · [Controller loader](python_cosim/controller_loader.py)
+
+### MATLAB/Simulink workflow
+
+#### Requirements
 
 <table align="center">
   <thead><tr><th scope="col" align="left">Component</th><th scope="col" align="center">Version</th></tr></thead>
@@ -82,7 +118,7 @@ python -m pip install -r requirements.txt
 
 Install the CARLA 0.9.11 Python client for 64-bit Python 3.7, or set its external egg path in the [initializer](evids_test_initialize.m). Install MATLAB, CarSim, and CARLA separately.
 
-### Configuration
+#### Configuration
 
 Edit the values at the top of `evids_test_initialize.m` before opening the model:
 
@@ -98,7 +134,7 @@ Edit the values at the top of `evids_test_initialize.m` before opening the model
 
 Use MATLAB single-quoted strings for paths. The model automatically calls the initialization function during loading and before simulation.
 
-### Run the simulation
+#### Run the simulation
 
 See the [step-by-step quick start](README_运行步骤.md#english) for setup and the first run.
 
@@ -110,7 +146,7 @@ See the [step-by-step quick start](README_运行步骤.md#english) for setup and
 
 CarSim generates its own `simfile.sim` and case files. These must correspond to the selected vehicle, road, and import/export configuration.
 
-### CarSim interface
+#### CarSim interface
 
 Wheel order is **L1, R1, L2, R2**: front left, front right, rear left, rear right.
 
@@ -134,7 +170,7 @@ The feedback vector is `[Z(1:4); Mu(1:4); Mu(1:4)]`. Use **Replace** mode. `Z` i
 
 Position units are metres and attitude units are degrees. Use `Zcg_TM` and `Roll_E` as listed. See the [detailed interface and coordinate mapping](docs/CarSim接口.md).
 
-### Props and ray feedback
+#### Props and ray feedback
 
 Configure prop blueprints, spawn transforms, friction coefficients, and height responses in `evids_test_props.m`. The included Town04 example contains a raised prop and a tiled low-friction area.
 
@@ -144,7 +180,7 @@ Road height away from props is also sampled at 10 Hz. Reduce `FarRaycastDt` when
 
 See the [ray-feedback guide](README_自适应射线.md#english) for the scheduling parameters and hit-processing rules.
 
-### Code and outputs
+#### Code and outputs
 
 | Code file | Related section or supporting role | What it does |
 | --- | --- | --- |
@@ -202,22 +238,58 @@ EViDS 是面向智能底盘开发的环境–车辆动力学一体化仿真平�
 
 论文以施加等效道路输入的独立 CarSim 仿真为基准，在选定的低附着和局部路面高程变化工况下验证了车辆动力学响应的一致性。[论文第 4.1 节][paper-validation]
 
+### 选择联仿方案
+
+两种方案均由 CARLA 提供驾驶环境和传感器，由 CarSim 求解车辆与轮胎动力学。可根据控制算法的开发环境选择入口。
+
+| 联仿方案 | 启动方式 | 运行说明 |
+| --- | --- | --- |
+| MATLAB/Simulink | 利用 `EVIDS_core.slx` 中的 CarSim S-Function。先在 CarSim 中选 **Send to Simulink**，再运行模型。 | [MATLAB/Simulink 配置](#matlabsimulink-方案) |
+| Python | 在 CarSim 中通过 **Run Math** 生成工况文件。Python 入口直接加载 64 位 CarSim 求解器，并通过 CARLA Python API 交换数据。 | [Python 配置](#python-联仿) |
+
+Simulink 调用 `python/` 中的 CARLA 辅助代码，独立联仿入口和配置模板位于 [`python_cosim/`](python_cosim/)。
+
 ### 三个跨平台交互机制
 
-以下机制对应架构图中 CarSim、MATLAB/Simulink 和 CARLA 之间的跨平台信号交换，包括车辆状态传递和轮路反馈。[论文第 2.2 节][paper-workflow]
+图 1 展示了论文中的 MATLAB/Simulink 实现。以下三个机制负责 CarSim 与 CARLA 之间的车辆状态交换和轮路反馈，两种联仿方案各有对应代码。[论文第 2.2 节][paper-workflow]
 
-- **基于参考位姿的状态对齐** · [论文第 2.2.1 节][paper-alignment] · [`Coordinate conversion`](EVIDS_core.slx)\
-  以初始位姿为参考，将车身位姿和四轮接地点从 CarSim 映射到 CARLA。
-- **多速率数据交互** · [论文第 2.2.2 节][paper-multirate] · [`stepImpl`](EVIDSClosedLoopSensorsV2.m#L353-L385)\
-  分别调度 CARLA 的场景和传感器更新，以及四轮的轮路查询。
-- **基于射线的轮路交互** · [论文第 2.2.3 节][paper-raycast] · [四轮射线查询](EVIDSClosedLoopSensorsV2.m#L464-L491)\
-  通过 CARLA 中的轮下射线获取路面高度和附着系数，并反馈给 CarSim。
+- **基于参考位姿的状态对齐** · [论文第 2.2.1 节][paper-alignment]  
+  以初始位姿为参考，将车身位姿和四轮接地点从 CarSim 映射到 CARLA。[Simulink `Coordinate conversion`](EVIDS_core.slx) · [Python `CarSimToCarlaMapper`](python_cosim/coordinate_mapping.py#L8)
+- **多速率数据交互** · [论文第 2.2.2 节][paper-multirate]  
+  分别调度 CARLA 场景和传感器更新，以及四轮的轮路查询。[MATLAB `stepImpl`](EVIDSClosedLoopSensorsV2.m#L353-L385) · [Python `MultiRateSchedule`](python_cosim/multirate.py)
+- **基于射线的轮路交互** · [论文第 2.2.3 节][paper-raycast]  
+  在四轮接地点向下发射射线，将局部路面高度和附着系数反馈给 CarSim。[MATLAB 四轮射线查询](EVIDSClosedLoopSensorsV2.m#L464-L491) · [Python `sample_surface`](python_cosim/carla_bridge.py#L334)
 
 ### 工况配置与参考路径
 
 工况选择界面可按 CARLA 地图、场景和工况筛选参考路径，预览曲线及起终点，并导出完整路径。示例采用 `Town03 → Mixed urban route → Curve following | 1`。[查看界面和操作演示](#scenario-selection-and-reference-paths) · [GUI 运行说明与代码](scenario_selection/README.md#中文) · [论文第 3.1 节][paper-scenarios]
 
-### 运行环境
+导出的 CSV 或 MAT 数据可用于在 CarSim 中配置道路或驾驶员参考路径。
+
+### Python 联仿
+
+Python 方案从终端启动环境–车辆动力学闭环。车型、道路、初始位姿和原生驾驶员由所选 CarSim 工况提供。Python 将车身位姿和四轮接地点映射到 CARLA，将查询到的路面高度和纵、横向附着系数反馈给 CarSim。需要接入自编转向控制器时，可配置 `imports.steering`。
+
+1. 在 64 位 Windows 下准备 64 位 Python 3.7、CARLA 0.9.11 及其同版 Python API，以及已授权的 CarSim 2019 和 `carsim_64.dll`。创建或激活 `carla_env` Conda 环境。[环境清单](python_cosim/environment.yml)
+2. 在 CarSim 中选好车型、驾驶员和道路，执行 **Run Math** 生成工况文件。在 `python_cosim/` 中将模板复制为 `full_cosim_config.json`，将 `run_source.carsim_simfile` 指向生成的 `simfile.sim`，填写 `run_source.solver_dll` 和对应的 `carla.map`。CarSim 道路、起点和航向需与 CARLA 地图匹配。CarSim 工况和本地配置目录使用英文路径。[联仿配置模板](python_cosim/full_cosim_config.example.json)
+3. 启动 CARLA，在已激活的 Python 环境中切换到 `python_cosim/`，执行以下命令。
+
+   ```powershell
+   python verify_environment.py --config full_cosim_config.json --check-server
+   python run_carla_carsim.py --config full_cosim_config.json --duration 6
+   ```
+
+模板默认选择普通路面（μ = 1）。按仿真时间计，四轮射线反馈和 CarSim 状态记录周期均为 **1 ms**，CARLA 场景、显示车位姿及已启用传感器的采样周期为 **50 ms**。各周期应为 CarSim 原生积分步长的整数倍，模板对应 1 ms 的积分步长。可通过 `carla.surface` 配置低附着或局部隆起路面，通过 `carla.sensors` 启用语义、深度、双目 RGB 或激光雷达。
+
+CarSim 状态、CARLA 帧记录、车道采样和运行摘要写入本地配置同级的 `outputs/full_python/`，CarSim 原生结果写入 `outputs/`。加上 `--publish-results` 可将结果回写到所选工况的 `LastRun` 并备份旧结果。Python 方案已在 Town04 普通路面进行过 6 秒联仿验证。[Python 运行与输出说明](python_cosim/README.md#中文)
+
+- **求解器接口与工况准备**。加载 VehicleSim DLL，准备所选工况的运行副本。[求解器接口](python_cosim/carsim_adapter.py) · [工况准备](python_cosim/prepare_run.py)
+- **运行与记录**。调度求解器、CARLA 和控制器，记录按仿真时间同步的数据。[联仿入口](python_cosim/run_carla_carsim.py) · [数据记录](python_cosim/recorder.py)
+- **控制器示例**。提供 Python 转向控制器示例和自定义控制器加载接口。[示例目录](python_cosim/controllers/) · [控制器加载](python_cosim/controller_loader.py)
+
+### MATLAB/Simulink 方案
+
+#### 运行环境
 
 <table align="center">
   <thead><tr><th scope="col" align="left">组件</th><th scope="col" align="center">版本</th></tr></thead>
@@ -240,7 +312,7 @@ python -m pip install -r requirements.txt
 
 安装与 64 位 Python 3.7 匹配的 CARLA 0.9.11 客户端，或在[初始化脚本](evids_test_initialize.m)中填写外部 egg 路径。MATLAB、CarSim 和 CARLA 需单独安装。
 
-### 路径及参数配置
+#### 路径及参数配置
 
 打开模型前，修改 `evids_test_initialize.m` 开头的配置：
 
@@ -256,7 +328,7 @@ python -m pip install -r requirements.txt
 
 路径使用 MATLAB 单引号字符串。模型加载和仿真开始前会自动调用初始化函数。
 
-### 运行步骤
+#### 运行步骤
 
 首次配置和运行可参照[快速开始](README_运行步骤.md#中文)。
 
@@ -268,7 +340,7 @@ python -m pip install -r requirements.txt
 
 `simfile.sim` 及相关工况文件由 CarSim 自行生成，必须与所选车辆、道路和输入输出配置对应。
 
-### CarSim 接口
+#### CarSim 接口
 
 轮序统一为 **L1、R1、L2、R2**，即左前、右前、左后、右后。
 
@@ -292,7 +364,7 @@ python -m pip install -r requirements.txt
 
 位置单位为米，姿态角单位为度。请按列表使用 `Zcg_TM` 和 `Roll_E`。完整接口与坐标映射见 [详细说明](docs/CarSim接口.md)。
 
-### 道具与射线反馈
+#### 道具与射线反馈
 
 在 `evids_test_props.m` 中配置道具蓝图、生成位姿、附着系数和高度响应。随附 Town04 示例包含凸起道具和铺设的低附着区域。
 
@@ -302,7 +374,7 @@ python -m pip install -r requirements.txt
 
 调度参数和命中处理规则见[射线反馈说明](README_自适应射线.md#中文)。
 
-### 模块代码与输出
+#### 模块代码与输出
 
 | 代码文件 | 论文小节或配套用途 | 实际功能 |
 | --- | --- | --- |

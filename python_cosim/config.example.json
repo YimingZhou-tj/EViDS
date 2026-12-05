@@ -1,0 +1,38 @@
+{
+  "required_python_env": "carla_env",
+  "run_source": {
+    "carsim_simfile": "C:/Simulation/CarSimData/simfile.sim",
+    "solver_dll": "C:/Simulation/CarSim2019/Programs/solvers/carsim_64.dll",
+    "strip_external_io": true
+  },
+  "timing": {
+    "duration_s": 6.0,
+    "control_step_s": 0.01,
+    "record_step_s": 0.01
+  },
+  "controller": {
+    "module": "controllers.simple_feedback_controller",
+    "class": "SimpleFeedbackController",
+    "parameters": {
+      "target_y_m": 0.0,
+      "lateral_gain_deg_per_m": 3.0,
+      "yaw_rate_gain_deg_per_rad_s": 8.0,
+      "max_steering_deg": 30.0
+    }
+  },
+  "imports": {
+    "steering": {
+      "carsim_name": "IMP_STEER_SW",
+      "mode": "VS_REPLACE",
+      "initial": 0.0,
+      "scale_to_carsim": 0.017453292519943295,
+      "offset_to_carsim": 0.0
+    }
+  },
+  "outputs": {
+    "speed_mps": {"carsim_name": "VXZ_FWD", "scale_from_carsim": 1.0, "offset_from_carsim": 0.0},
+    "x_m": {"carsim_name": "XCG_TM", "scale_from_carsim": 1.0, "offset_from_carsim": 0.0},
+    "y_m": {"carsim_name": "YCG_TM", "scale_from_carsim": 1.0, "offset_from_carsim": 0.0},
+    "yaw_rate_rad_s": {"carsim_name": "AV_Y", "scale_from_carsim": 1.0, "offset_from_carsim": 0.0}
+  }
+}
