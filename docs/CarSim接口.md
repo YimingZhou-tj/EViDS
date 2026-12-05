@@ -91,11 +91,11 @@ Angles in the block are expressed in degrees; wrapTo180 maps to [-180,180).
 ### Configure and run a CarSim case
 
 1. In MATLAB, set the current folder to the repository directory, or add the directory to the MATLAB path.
-2. Fill in the installation paths at the top of `evids_test_initialize.m`.
+2. Copy [the local template](../evids_local_config.example.m) to `evids_local_config.m` and fill in the paths using the [Simulink guide](../README_运行步骤.md#english).
 3. In CarSim, select a vehicle and road/procedure appropriate for the intended scenario.
 4. Configure the 12 imports in Replace mode and the 14 exports using the exact orders and units above. Save the case.
 5. Set the case's Simulink model to `EVIDS_core.slx` in this repository and select **Send to Simulink**.
-6. Click **Run** in Simulink. Duration is controlled by `env.StopTime` in the initialization file.
+6. Click **Run** in Simulink. Duration is controlled by `env.StopTime` in the local configuration.
 
 CarSim generates `simfile.sim` and its associated parameter files for the selected case. Keep those generated files available to the solver. Generate the case through CarSim rather than manually editing channel-count declarations in simfile.sim. The EViDS initializer preserves the SIMFILE path selected by CarSim.
 
@@ -190,11 +190,11 @@ Yaw_CARLA   = wrapTo180(2*yaw0 - Yaw)
 ### 配置并运行 CarSim 工况
 
 1. 将 MATLAB 当前文件夹切换到本仓库目录，或将该目录加入 MATLAB 搜索路径。
-2. 在 `evids_test_initialize.m` 开头填写自己的安装路径。
+2. 复制[本机配置模板](../evids_local_config.example.m)为 `evids_local_config.m`，按 [Simulink 运行说明](../README_运行步骤.md#中文)填写路径。
 3. 在 CarSim 中选择与目标场景对应的车辆、道路和行驶工况。
 4. 按上表配置 12 个 Import 和 14 个 Export，确认 Import 为 Replace 模式、顺序和单位正确，然后保存工况。
 5. 将工况关联的 Simulink 模型设为本仓库中的 `EVIDS_core.slx`，点击 **Send to Simulink**。
-6. 在 Simulink 中点击 **Run**。运行时长由初始化文件中的 `env.StopTime` 控制。
+6. 在 Simulink 中点击 **Run**。运行时长由本机配置中的 `env.StopTime` 控制。
 
 CarSim 根据所选工况生成 `simfile.sim` 和相关参数文件，这些文件须能被求解器访问。请通过 CarSim 生成工况配置，不直接修改 simfile.sim 中的通道数量声明。EViDS 初始化函数会保留 CarSim 指定的 SIMFILE 路径。
 

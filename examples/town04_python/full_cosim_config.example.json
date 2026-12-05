@@ -1,0 +1,326 @@
+{
+  "_中文说明": {
+    "duration_s": "目标仿真时长（秒）。首次运行可用 --duration 6 覆盖，CarSim的工况停止条件仍然生效。",
+    "control_step_s": "可选Python外部控制器更新周期。模板保留CarSim工况原有的转向设置。",
+    "road_step_s": "四轮CARLA射线及ZGND/MUX/MUY反馈周期；中间的CarSim步保持上一组路面值。",
+    "carla_step_s": "CARLA world.tick、ghost vehicle、观察视角、车道线和已启用传感器的更新周期。",
+    "record_step_s": "carsim_states.csv采样周期，只改变CSV行数，不改变CarSim积分精度。",
+    "周期约束": "所有事件周期必须是程序实测CarSim原生步长的整数倍。模板对应1 ms原生步长的工况。",
+    "输出单位约定": "vs_get_var_ptr读取CarSim求解器内部原生单位，不是ERD/Simulink EXPORT显示单位；角度rad转deg、轮速rad/s转rpm、加速度m/s^2转g均在outputs中显式完成。",
+    "位姿链路": "DLL原生单位 -> outputs单位转换 -> [X,Y,Z,Pitch,Roll,Yaw](m/deg) -> 首帧参考轴横向镜像 -> CARLA Transform。"
+  },
+  "required_python_env": "carla_env",
+  "run_source": {
+    "carsim_simfile": "C:/Simulation/CarSimData/simfile.sim",
+    "solver_dll": "C:/Simulation/CarSim2019/Programs/solvers/carsim_64.dll",
+    "strip_external_io": true
+  },
+  "timing": {
+    "duration_s": 6.0,
+    "control_step_s": 0.001,
+    "road_step_s": 0.001,
+    "carla_step_s": 0.05,
+    "record_step_s": 0.001
+  },
+  "controller": {
+    "module": "controllers.simple_feedback_controller",
+    "class": "SimpleFeedbackController",
+    "parameters": {
+      "target_y_m": 0.0,
+      "lateral_gain_deg_per_m": 3.0,
+      "yaw_rate_gain_deg_per_rad_s": 8.0,
+      "max_steering_deg": 30.0
+    }
+  },
+  "imports": {
+    "road_z_l1": {
+      "carsim_name": "IMP_ZGND_L1",
+      "mode": "VS_REPLACE",
+      "initial": 0.0
+    },
+    "road_z_r1": {
+      "carsim_name": "IMP_ZGND_R1",
+      "mode": "VS_REPLACE",
+      "initial": 0.0
+    },
+    "road_z_l2": {
+      "carsim_name": "IMP_ZGND_L2",
+      "mode": "VS_REPLACE",
+      "initial": 0.0
+    },
+    "road_z_r2": {
+      "carsim_name": "IMP_ZGND_R2",
+      "mode": "VS_REPLACE",
+      "initial": 0.0
+    },
+    "mu_x_l1": {
+      "carsim_name": "IMP_MUX_L1",
+      "mode": "VS_REPLACE",
+      "initial": 1.0
+    },
+    "mu_x_r1": {
+      "carsim_name": "IMP_MUX_R1",
+      "mode": "VS_REPLACE",
+      "initial": 1.0
+    },
+    "mu_x_l2": {
+      "carsim_name": "IMP_MUX_L2",
+      "mode": "VS_REPLACE",
+      "initial": 1.0
+    },
+    "mu_x_r2": {
+      "carsim_name": "IMP_MUX_R2",
+      "mode": "VS_REPLACE",
+      "initial": 1.0
+    },
+    "mu_y_l1": {
+      "carsim_name": "IMP_MUY_L1",
+      "mode": "VS_REPLACE",
+      "initial": 1.0
+    },
+    "mu_y_r1": {
+      "carsim_name": "IMP_MUY_R1",
+      "mode": "VS_REPLACE",
+      "initial": 1.0
+    },
+    "mu_y_l2": {
+      "carsim_name": "IMP_MUY_L2",
+      "mode": "VS_REPLACE",
+      "initial": 1.0
+    },
+    "mu_y_r2": {
+      "carsim_name": "IMP_MUY_R2",
+      "mode": "VS_REPLACE",
+      "initial": 1.0
+    }
+  },
+  "outputs": {
+    "x_m": {
+      "carsim_name": "Xo"
+    },
+    "y_m": {
+      "carsim_name": "Yo"
+    },
+    "z_m": {
+      "carsim_name": "Zo"
+    },
+    "pitch_deg": {
+      "carsim_name": "Pitch",
+      "scale_from_carsim": 57.29577951308232
+    },
+    "roll_deg": {
+      "carsim_name": "Roll",
+      "scale_from_carsim": 57.29577951308232
+    },
+    "yaw_deg": {
+      "carsim_name": "Yaw",
+      "scale_from_carsim": 57.29577951308232
+    },
+    "sideslip_deg": {
+      "carsim_name": "Beta",
+      "scale_from_carsim": 57.29577951308232
+    },
+    "speed_mps": {
+      "carsim_name": "Vx"
+    },
+    "lateral_speed_mps": {
+      "carsim_name": "Vy"
+    },
+    "wheel_spin_l1_rpm": {
+      "carsim_name": "AVy_L1",
+      "scale_from_carsim": 9.549296585513721
+    },
+    "wheel_spin_r1_rpm": {
+      "carsim_name": "AVy_R1",
+      "scale_from_carsim": 9.549296585513721
+    },
+    "wheel_spin_l2_rpm": {
+      "carsim_name": "AVy_L2",
+      "scale_from_carsim": 9.549296585513721
+    },
+    "wheel_spin_r2_rpm": {
+      "carsim_name": "AVy_R2",
+      "scale_from_carsim": 9.549296585513721
+    },
+    "fz_l1_n": {
+      "carsim_name": "Fz_L1"
+    },
+    "fz_r1_n": {
+      "carsim_name": "Fz_R1"
+    },
+    "fz_l2_n": {
+      "carsim_name": "Fz_L2"
+    },
+    "fz_r2_n": {
+      "carsim_name": "Fz_R2"
+    },
+    "yaw_rate_rad_s": {
+      "carsim_name": "AVz"
+    },
+    "ax_g": {
+      "carsim_name": "Ax",
+      "scale_from_carsim": 0.10197162129779283
+    },
+    "ay_g": {
+      "carsim_name": "Ay",
+      "scale_from_carsim": 0.10197162129779283
+    },
+    "steer_l1_deg": {
+      "carsim_name": "Steer_L1",
+      "scale_from_carsim": 57.29577951308232
+    },
+    "steer_r1_deg": {
+      "carsim_name": "Steer_R1",
+      "scale_from_carsim": 57.29577951308232
+    },
+    "fx_l1_n": {
+      "carsim_name": "Fx_L1"
+    },
+    "fx_r1_n": {
+      "carsim_name": "Fx_R1"
+    },
+    "fx_l2_n": {
+      "carsim_name": "Fx_L2"
+    },
+    "fx_r2_n": {
+      "carsim_name": "Fx_R2"
+    },
+    "fy_l1_n": {
+      "carsim_name": "Fy_L1"
+    },
+    "fy_r1_n": {
+      "carsim_name": "Fy_R1"
+    },
+    "fy_l2_n": {
+      "carsim_name": "Fy_L2"
+    },
+    "fy_r2_n": {
+      "carsim_name": "Fy_R2"
+    },
+    "drive_moment_l1_nm": {
+      "carsim_name": "My_Dr_L1"
+    },
+    "drive_moment_r1_nm": {
+      "carsim_name": "My_Dr_R1"
+    },
+    "drive_moment_l2_nm": {
+      "carsim_name": "My_Dr_L2"
+    },
+    "drive_moment_r2_nm": {
+      "carsim_name": "My_Dr_R2"
+    },
+    "tire_x_l1": {
+      "carsim_name": "Xctc_L1"
+    },
+    "tire_y_l1": {
+      "carsim_name": "Yctc_L1"
+    },
+    "tire_x_r1": {
+      "carsim_name": "Xctc_R1"
+    },
+    "tire_y_r1": {
+      "carsim_name": "Yctc_R1"
+    },
+    "tire_x_l2": {
+      "carsim_name": "Xctc_L2"
+    },
+    "tire_y_l2": {
+      "carsim_name": "Yctc_L2"
+    },
+    "tire_x_r2": {
+      "carsim_name": "Xctc_R2"
+    },
+    "tire_y_r2": {
+      "carsim_name": "Yctc_R2"
+    },
+    "station_m": {
+      "carsim_name": "Station"
+    },
+    "road_station_m": {
+      "carsim_name": "Sta_Road"
+    },
+    "az_g": {
+      "carsim_name": "Az",
+      "scale_from_carsim": 0.10197162129779283
+    },
+    "roll_rate_deg_s": {
+      "carsim_name": "AVx",
+      "scale_from_carsim": 57.29577951308232
+    },
+    "pitch_rate_deg_s": {
+      "carsim_name": "AVy",
+      "scale_from_carsim": 57.29577951308232
+    },
+    "xcg_tm_m": {
+      "carsim_name": "Xcg_TM"
+    },
+    "ycg_tm_m": {
+      "carsim_name": "Ycg_TM"
+    },
+    "zcg_tm_m": {
+      "carsim_name": "Zcg_TM"
+    },
+    "roll_e_deg": {
+      "carsim_name": "Roll_E",
+      "scale_from_carsim": 57.29577951308232
+    }
+  },
+  "carla": {
+    "host": "127.0.0.1",
+    "port": 2000,
+    "timeout_s": 20.0,
+    "map": "Town04",
+    "vehicle_blueprint": "vehicle.tesla.model3",
+    "mirror_sign": -1.0,
+    "view_mode": 1,
+    "no_rendering_mode": false,
+    "lane_sample_points": 50,
+    "lane_sample_distance_m": 2.0,
+    "lane_refreshes": 6,
+    "surface": {
+      "mode": "baseline_no_props",
+      "road_friction": 1.0,
+      "target_friction": 0.3,
+      "mound_friction": 1.0,
+      "mound_z_scale": 1.0,
+      "mound_detection_radius_m": 2.0,
+      "raycast_workers": 4,
+      "filter_alpha": 1.0,
+      "target_semantic_label": 3,
+      "detection_tolerance_m": 0.0,
+      "spawn_props": false,
+      "clear_existing_mounds": false,
+      "clear_existing_target_props": false,
+      "prop_blueprint": "static.prop.dirtdebris01",
+      "target_lane_x": 5.4,
+      "lane_width": 3.5,
+      "start_y": -15.0,
+      "end_y": -100.0,
+      "tile_size": 1.0,
+      "z_offset": 0.02,
+      "mound_blueprint": "static.prop.dirtdebris01",
+      "mound_spawn_z": 0.05,
+      "mound_random_yaw": true,
+      "mound_seed": null,
+      "mound_positions": [
+        [
+          9.5,
+          40.0
+        ]
+      ]
+    },
+    "sensors": {
+      "semantic": false,
+      "depth": false,
+      "stereo_rgb": false,
+      "lidar": false,
+      "save": false,
+      "width": 752,
+      "height": 480,
+      "fov": 90.0,
+      "camera_x": 1.5,
+      "camera_y_offset": 0.5,
+      "camera_height": 1.2
+    }
+  }
+}

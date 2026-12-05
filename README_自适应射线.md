@@ -1,8 +1,10 @@
-# Ray Feedback / 射线反馈
+# MATLAB/Simulink Ray Feedback / MATLAB/Simulink 射线反馈
 
 [English](#english) | [中文](#中文)
 
 ## English
+
+This guide describes the adaptive four-wheel feedback in `EVIDS_core.slx`. See the [workflow comparison](docs/workflows.md#english) for Python's fixed template interval and the [Simulink guide](README_运行步骤.md#english) for setup.
 
 ### Outputs
 
@@ -68,6 +70,8 @@ An optional first-order filter is applied using `FilterAlpha`. The default `Filt
 Each run saves `prop_geometry_snapshot.mat` with the cached prop geometry and response settings. Wheel Z, Mu, and detection flags are included in the run's MAT, CSV, and PNG outputs.
 
 ## 中文
+
+本页说明 `EVIDS_core.slx` 中的四轮自适应反馈。Python 模板的固定反馈周期见[双路线对照](docs/workflows.md#中文)，模型配置见 [Simulink 运行说明](README_运行步骤.md#中文)。
 
 ### 输出定义
 
