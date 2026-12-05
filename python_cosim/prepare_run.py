@@ -2,8 +2,9 @@ import argparse
 import os
 import shutil
 
-from cosim_config import load_config
-from run_discovery import discover_run, write_manifest
+from cosim_config import read_config
+from run_archive import create_run_root, describe_run, utc_now, write_json
+from run_discovery import discover_run, resolve_runtime_config, write_manifest
 
 
 def _require_inside(project_root, path):
@@ -78,11 +79,26 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Prepare an isolated CarSim run")
     parser.add_argument("--config", default="config.json")
     args = parser.parse_args(argv)
-    project_root = os.path.dirname(os.path.abspath(args.config))
-    config = load_config(args.config)
-    simfile = prepare_run(config, project_root)
+    config, raw_config, snapshot = read_config(args.config)
+    _, simfile, _, _ = prepare_archived_run(config, args.config, raw_config, snapshot, route="prepare")
     print("Prepared Run_all.par and Simfile: {}".format(simfile))
     return 0
+
+
+def prepare_archived_run(config, config_path, raw_config, snapshot, route,
+                         duration_override=None, publish=False):
+    started_at = utc_now()
+    run_root = create_run_root(config_path)
+    simfile = prepare_run(config, run_root)
+    manifest_path = run_root / "runtime" / "run_manifest.json"
+    config, manifest = resolve_runtime_config(config, manifest_path)
+    manifest.update(describe_run(
+        run_root, config_path, snapshot, raw_config, config, duration_override,
+        publish, route, started_at,
+    ))
+    manifest["status"] = "prepared"
+    write_json(manifest_path, manifest)
+    return run_root, simfile, config, manifest
 
 
 if __name__ == "__main__":

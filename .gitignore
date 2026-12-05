@@ -1,0 +1,39 @@
+# Python 缓存与本地工具环境
+__pycache__/
+*.py[co]
+.pytest_cache/
+.venv/
+
+# MATLAB/Simulink 生成目录与自动保存
+slprj/
+*_rtw/
+*.slxc
+*.asv
+*.slx.autosave
+*.mdl.autosave
+
+# 本机配置及联仿输出。示例配置、地图和轨迹仍可跟踪。
+/evids_local_config.m
+/python_cosim/config.json
+/python_cosim/full_cosim_config.json
+/python_cosim/environment.json
+/examples/*/full_cosim_config.json
+/runtime/
+/outputs/
+/results/
+/python_cosim/runtime/
+/python_cosim/outputs/
+/examples/*/runtime/
+/examples/*/outputs/
+/scenario_selection/traj/
+/scenario_selection/scenario_assets/exports/
+
+# 日志和编辑器临时文件
+*.log
+*.swp
+*.tmp
+*~
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

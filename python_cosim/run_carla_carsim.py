@@ -2,6 +2,7 @@ import argparse
 import ctypes
 import json
 import logging
+import math
 import os
 import sys
 import time
@@ -10,44 +11,73 @@ from dataclasses import replace
 from carla_bridge import CarlaBridge
 from carsim_adapter import VehicleSimAdapter
 from controller_loader import load_controller
-from cosim_config import load_config, validate_runtime
+from cosim_config import read_config, validate_runtime
 from multirate import MultiRateSchedule
-from prepare_run import prepare_run
+from prepare_run import prepare_archived_run
 from recorder import ResultRecorder
 from result_publisher import publish_results
-from run_discovery import resolve_runtime_config
+from run_archive import duration_summary, finish_archive
 
 
 LOGGER = logging.getLogger("carla_carsim_python")
-
-
-def _load_raw(path):
-    with open(path, "r", encoding="utf-8") as stream:
-        return json.load(stream)
 
 
 def run_full_cosim(
     config_path, duration_override=None, bridge_factory=CarlaBridge, publish_to_carsim=False
 ):
     """运行纯Python CARLA/CarSim多速率联合仿真。"""
+    wall_start = time.perf_counter()
     config_path = os.path.abspath(config_path)
-    project_root = os.path.dirname(config_path)
-    raw = _load_raw(config_path)
-    config = load_config(config_path)
+    config, raw, snapshot = read_config(config_path)
     validate_runtime(sys.executable, ctypes.sizeof(ctypes.c_void_p) * 8, config.required_python_env)
     if duration_override is not None:
-        if duration_override <= 0:
-            raise ValueError("duration must be positive")
+        if not math.isfinite(duration_override) or duration_override <= 0:
+            raise ValueError("duration must be finite and positive")
         config = replace(config, duration_s=float(duration_override))
-    simfile = prepare_run(config, project_root)
-    config, _manifest = resolve_runtime_config(
-        config, os.path.join(project_root, "runtime", "run_manifest.json")
+    root, simfile, config, manifest = prepare_archived_run(
+        config, config_path, raw, snapshot, route="carla_carsim",
+        duration_override=duration_override, publish=publish_to_carsim,
     )
-    # timing中的数值均为“仿真时间”，不是电脑墙钟时间或网络超时。
+    output_root = root / "outputs" / "full_python"
+    output_root.mkdir()
+    summary_path = output_root / "run_summary.json"
     timing = raw["timing"]
     carla_config = dict(raw["carla"], step_s=float(timing["carla_step_s"]))
-    output_root = os.path.join(project_root, "outputs", "full_python")
-    os.makedirs(output_root, exist_ok=True)
+    manifest["paths"].update(
+        state_csv="outputs/full_python/carsim_states.csv",
+        carla_frames="outputs/full_python/carla_frames.csv",
+        lanes="outputs/full_python/lanes.json",
+        sensor_directory="outputs/full_python/sensors",
+    )
+    summary = {
+        "run_id": root.name, "run_directory": str(root),
+        "requested_duration_s": config.duration_s, "published_results": None,
+    }
+    try:
+        result = _run_solver(config, simfile, timing, carla_config, output_root, bridge_factory, manifest)
+        start, end, reason = result.pop("solver_timeline")
+        summary.update(result)
+        summary.update(duration_summary(config.duration_s, start, end, reason, time.perf_counter() - wall_start))
+        if publish_to_carsim:
+            summary["published_results"] = publish_results(
+                simfile=simfile,
+                source_run_all=config.source_run_all,
+                baseline_uuid=config.baseline_uuid,
+            )
+        # 兼容旧调用者，simulation_duration_s 仍表示请求值。
+        summary["simulation_duration_s"] = config.duration_s
+        summary["status"] = "success"
+    except Exception as exc:
+        summary["status"] = "failed"
+        summary.setdefault("stop_reason", "error")
+        summary["error"] = str(exc)
+        finish_archive(root, manifest, summary, summary_path)
+        raise
+    finish_archive(root, manifest, summary, summary_path)
+    return summary
+
+
+def _run_solver(config, simfile, timing, carla_config, output_root, bridge_factory, manifest):
     output_csv = os.path.join(output_root, "carsim_states.csv")
     controller = load_controller(config) if "steering" in config.imports else None
     recorder = ResultRecorder(config.imports.keys(), config.outputs.keys())
@@ -55,7 +85,6 @@ def run_full_cosim(
         name: float(spec.get("initial", 0.0))
         for name, spec in config.imports.items() if name != "steering"
     }
-    wall_start = time.perf_counter()
     carla_ticks = road_updates = control_updates = solver_steps = 0
 
     with VehicleSimAdapter(
@@ -65,7 +94,12 @@ def run_full_cosim(
         adapter.activate_imports()
         adapter.bind_interface()
         adapter.initialize(current_time)
+        solver_start = adapter.time.value
         state = adapter.read_state()
+        manifest["initial_carsim_pose"] = {
+            name: state[name] for name in ("x_m", "y_m", "z_m", "pitch_deg", "roll_deg", "yaw_deg")
+            if name in state
+        }
         steering = {}
         if controller is not None:
             controller.reset(dict(state))
@@ -76,6 +110,8 @@ def run_full_cosim(
 
         with bridge_factory(carla_config, output_root) as bridge:
             bridge.connect(state)
+            manifest["tools"].update(getattr(bridge, "versions", {}))
+            manifest["scenario_generation"] = getattr(bridge, "scenario_generation", None)
             road_controls = bridge.sample_surface(state)
             road_updates += 1
             controls.update(road_controls)
@@ -88,15 +124,19 @@ def run_full_cosim(
             if completed != 1 or solver_step <= 0:
                 raise RuntimeError("CarSim did not complete the probe integration step")
             solver_steps = 1
-            # 以实测CarSim原生步长建立四条事件时间轴：
+            # 以实测CarSim原生步长建立四条事件时间轴，周期单位为仿真秒。
             # control=可选Python控制器，road=四轮射线，
             # carla=world.tick/视觉，record=CSV采样。
-            schedule = MultiRateSchedule(solver_step, {
+            periods = {
                 "control": float(timing["control_step_s"]),
                 "road": float(timing["road_step_s"]),
                 "carla": float(timing["carla_step_s"]),
                 "record": float(timing["record_step_s"]),
-            })
+            }
+            schedule = MultiRateSchedule(solver_step, periods)
+            manifest["resolved_timing"] = {
+                "solver_step_s": solver_step, "periods_s": periods, "steps_per_event": schedule.ratios,
+            }
             schedule.advance(1)
             total_steps = int(round(config.duration_s / solver_step))
 
@@ -105,7 +145,11 @@ def run_full_cosim(
                 # 先处理当前时刻到期的事件，再批量推进到下一个事件。
                 if schedule.due("record"):
                     recorder.append_sample(current_time, controls, state)
-                if solver_steps >= total_steps or adapter.should_stop():
+                if solver_steps >= total_steps:
+                    stop_reason = "step_budget"
+                    break
+                if adapter.should_stop():
+                    stop_reason = "solver_stop_condition"
                     break
                 if controller is not None and schedule.due("control"):
                     steering = controller.update(current_time, dict(state))
@@ -125,29 +169,21 @@ def run_full_cosim(
                 batch = schedule.next_batch_size(total_steps - solver_steps)
                 # VehicleSim DLL内部连续积分，避免每1 ms跨语言处理全部逻辑。
                 state, completed = adapter.integrate_steps(controls, batch)
-                schedule.advance(completed)
+                if completed:
+                    schedule.advance(completed)
                 solver_steps += completed
                 if completed < batch:
+                    stop_reason = "partial_integration"
                     break
 
+            solver_end = adapter.time.value
             lane_output = os.path.join(output_root, "lanes.json")
             with open(lane_output, "w", encoding="utf-8") as stream:
                 json.dump(bridge.lanes, stream, ensure_ascii=False, indent=2)
 
     recorder.write(output_csv)
-    published = None
-    if publish_to_carsim:
-        published = publish_results(
-            simfile=simfile,
-            source_run_all=config.source_run_all,
-            baseline_uuid=config.baseline_uuid,
-        )
-    wall_elapsed = time.perf_counter() - wall_start
-    summary = {
-        "status": "success",
-        "simulation_duration_s": config.duration_s,
-        "wall_elapsed_s": wall_elapsed,
-        "real_time_factor": config.duration_s / wall_elapsed if wall_elapsed else None,
+    return {
+        "solver_timeline": (solver_start, solver_end, stop_reason),
         "solver_step_s": solver_step,
         "solver_steps": solver_steps,
         "control_updates": control_updates,
@@ -155,13 +191,7 @@ def run_full_cosim(
         "carla_ticks": carla_ticks,
         "records": len(recorder.rows),
         "output_csv": output_csv,
-        "published_results": published,
     }
-    summary_path = os.path.join(output_root, "run_summary.json")
-    with open(summary_path, "w", encoding="utf-8", newline="\n") as stream:
-        json.dump(summary, stream, ensure_ascii=False, indent=2, sort_keys=True)
-        stream.write("\n")
-    return summary
 
 
 def main(argv=None):

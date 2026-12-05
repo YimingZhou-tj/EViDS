@@ -1,0 +1,40 @@
+cff-version: 1.2.0
+message: "If you use EViDS in your research, please cite the accompanying preprint."
+title: "EViDS: An Environment–Vehicle Dynamics Integrated Simulation Platform for Intelligent Chassis Development"
+type: software
+authors:
+  - family-names: Xiong
+    given-names: Lu
+  - family-names: Zhou
+    given-names: Yiming
+  - family-names: Hu
+    given-names: Xuge
+  - family-names: Zhang
+    given-names: Yi
+  - family-names: Lv
+    given-names: Haoran
+  - family-names: Tang
+    given-names: Chen
+repository-code: https://github.com/YimingZhou-tj/EViDS
+url: https://arxiv.org/abs/2611.17660
+preferred-citation:
+  type: unpublished
+  title: "EViDS: An Environment–Vehicle Dynamics Integrated Simulation Platform for Intelligent Chassis Development"
+  authors:
+    - family-names: Xiong
+      given-names: Lu
+    - family-names: Zhou
+      given-names: Yiming
+    - family-names: Hu
+      given-names: Xuge
+    - family-names: Zhang
+      given-names: Yi
+    - family-names: Lv
+      given-names: Haoran
+    - family-names: Tang
+      given-names: Chen
+  year: 2026
+  url: https://arxiv.org/abs/2611.17660
+  identifiers:
+    - type: other
+      value: "arXiv:2611.17660"

@@ -49,6 +49,12 @@ class CarlaBridge:
         self.csv_stream = self.csv_writer = None
         self.last_pose = None
         self.raycast_executor = None
+        surface = self.config.get("surface", {})
+        seed = surface.get("mound_seed")
+        # 只有显式指定种子才使用独立随机源，保留旧配置的随机序列。
+        self.mound_rng = random.Random(seed) if seed is not None else random
+        self.scenario_generation = {"map": None, "mound_seed": seed, "spawned_props": []}
+        self.versions = {"carla_client_version": None, "carla_server_version": None}
 
     def __enter__(self):
         return self
@@ -72,6 +78,15 @@ class CarlaBridge:
             current_world = self.client.load_world(requested_map)
         self.world = current_world
         self.map = self.world.get_map()
+        self.scenario_generation["map"] = str(self.map.name)
+        for side in ("client", "server"):
+            get_version = getattr(self.client, "get_{}_version".format(side), None)
+            if get_version:
+                try:
+                    self.versions["carla_{}_version".format(side)] = get_version()
+                except (OSError, RuntimeError):
+                    # 版本查询仅用于归档，未知时仍使用实际已连接的 CARLA 世界。
+                    pass
         self.spectator = self.world.get_spectator()
         raycast_workers = int(
             self.config.get("surface", {}).get("raycast_workers", 1)
@@ -198,7 +213,7 @@ class CarlaBridge:
         )
         transforms = []
         for x_value, y_value in surface.get("mound_positions", [[9.5, 40.0]]):
-            yaw = random.uniform(0.0, 360.0) if bool(
+            yaw = self.mound_rng.uniform(0.0, 360.0) if bool(
                 surface.get("mound_random_yaw", True)
             ) else float(surface.get("mound_yaw", 0.0))
             transforms.append(self.carla.Transform(
@@ -213,7 +228,7 @@ class CarlaBridge:
     def _batch_spawn(self, blueprint, transforms, cache_obb):
         commands = [self.carla.command.SpawnActor(blueprint, transform) for transform in transforms]
         responses = self.client.apply_batch_sync(commands, False)
-        for response in responses:
+        for response, transform in zip(responses, transforms):
             if response.error:
                 continue
             actor = self.world.get_actor(response.actor_id)
@@ -225,6 +240,15 @@ class CarlaBridge:
                 pass
             self.actors.append(actor)
             self.prop_actors.append(actor)
+            # 保存成功生成的道具参数，不额外查询或更新 CARLA 世界。
+            self.scenario_generation["spawned_props"].append({
+                "actor_id": actor.id,
+                "blueprint": blueprint.id,
+                "location_m": [float(getattr(transform.location, axis)) for axis in ("x", "y", "z")],
+                "rotation_deg": [
+                    float(getattr(transform.rotation, axis)) for axis in ("pitch", "roll", "yaw")
+                ],
+            })
             if cache_obb:
                 self.prop_obbs.append(self._actor_obb(actor))
 

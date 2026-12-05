@@ -135,6 +135,7 @@
       "mound_blueprint": "static.prop.dirtdebris01",
       "mound_spawn_z": 0.05,
       "mound_random_yaw": true,
+      "mound_seed": null,
       "mound_positions": [[9.5, 40.0]]
     },
     "sensors": {

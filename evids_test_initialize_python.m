@@ -40,7 +40,8 @@ try
     py.importlib.import_module('carla');
 catch ME
     error('V22:CarlaImport', ...
-        'Install the matching CARLA 0.9.11 client or supply its egg path via start_v22 / CARLA_EGG. Details: %s', ME.message);
+        ['Install the matching CARLA 0.9.11 client or set env.CarlaEgg in ', ...
+         'evids_local_config.m. Details: %s'], ME.message);
 end
 % R2021b对Boost.Python类使用完整py命名空间调用。
 probeClient = py.carla.Client('localhost', int32(2000));

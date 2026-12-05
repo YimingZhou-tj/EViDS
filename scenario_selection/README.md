@@ -74,4 +74,4 @@ python scenario_selection/main_V2_English.py
 | [`scenario_library_data/`](scenario_assets/scenario_library_data/) | 场景和工况目录，以及被条目引用的轨迹 CSV。 |
 | [`maps/`](maps/) | 从 CARLA 0.9.11 Town01–Town05 生成的 MATLAB 地图预览数据。 |
 
-[返回主页动图](../README.md#scenario-selection-and-reference-paths)
+[返回中文主页动图](../README.zh-CN.md#工况配置与参考路径)

@@ -1,0 +1,41 @@
+{
+  "date_utc": "2026-12-05T05:54:20.248226+00:00",
+  "code": {
+    "commit": "3a61f22ab09bf70b0ca5f5dc5487ec4eecbec627",
+    "dirty": false
+  },
+  "tools": {
+    "carla_client_version": "0.9.11",
+    "carla_server_version": "0.9.11",
+    "carsim_version": "2019.1",
+    "python_version": "3.7.16"
+  },
+  "platform": "Windows x64",
+  "map": "Town04",
+  "surface_mode": "baseline_no_props",
+  "initial_carsim_pose": {
+    "pitch_deg": 0.11126730861500525,
+    "roll_deg": 0.0,
+    "x_m": 8.7,
+    "y_m": 54.18,
+    "yaw_deg": -90.0,
+    "z_m": -0.01634579484569066
+  },
+  "runtime_run_all_sha256": "f93f6888ad971bbde848a21d5190d327749af0b25adf1a949b8816671c2cc9d7",
+  "summary": {
+    "status": "success",
+    "requested_duration_s": 6.0,
+    "solver_start_time_s": 0.0,
+    "solver_end_time_s": 6.000000000000338,
+    "actual_duration_s": 6.000000000000338,
+    "stop_reason": "requested_duration",
+    "completed_requested_duration": true,
+    "solver_steps": 6000,
+    "solver_step_s": 0.001,
+    "records": 6000,
+    "road_updates": 6000,
+    "carla_ticks": 120,
+    "wall_elapsed_s": 15.3274218,
+    "real_time_factor": 0.39145526744754544
+  }
+}
